@@ -1,0 +1,58 @@
+# perfetto-mcp-rs and trace_processor_shell for Linux s390x (IBM Z, big-endian).
+# Perfetto publishes no s390x trace_processor_shell, so this builds Perfetto v59.2 from source with the big-endian
+# patch, checks it byte-for-byte against little-endian output, and builds perfetto-mcp-rs with its protoc.
+#
+# Build (on s390x, from the repository root):
+#   podman build --format docker -f s390x/Containerfile -t perfetto-mcp-rs-s390x .
+# Copy the binaries out:
+#   podman create --name pmr perfetto-mcp-rs-s390x && podman cp pmr:/usr/local/bin/. ./bin && podman rm pmr
+#
+# UBI 9.7 (glibc 2.34): the binaries also run on RHEL 10. gcc-toolset and ninja-build come from the full RHEL repos,
+# which podman passes in from a registered RHEL host. gcc 13 hits internal compiler errors on upb at -O3; use 14+.
+FROM registry.access.redhat.com/ubi9/ubi:9.7 AS build
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+ARG PERFETTO_TAG=v59.2
+# GN revision pinned by Perfetto v59.2's tools/install-build-deps.
+ARG GN_REV=127dd2a6d582528d6d61c4d838dc17385ef31abd
+ARG GCC_TOOLSET=15
+ARG RUST_TOOLCHAIN=1.90.0
+ARG JOBS=14
+
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:/opt/gn:$PATH
+
+RUN dnf -y install gcc-toolset-$GCC_TOOLSET git ninja-build python3 xz unzip zlib-devel file diffutils && \
+    dnf clean all
+
+RUN curl -fsSL https://static.rust-lang.org/rustup/dist/s390x-unknown-linux-gnu/rustup-init -o /tmp/rustup-init && \
+    chmod +x /tmp/rustup-init && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain $RUST_TOOLCHAIN && \
+    rm /tmp/rustup-init && rustc --version
+
+RUN source /opt/rh/gcc-toolset-$GCC_TOOLSET/enable && \
+    git clone -q https://gn.googlesource.com/gn /src/gn && cd /src/gn && git checkout -q $GN_REV && \
+    CXXFLAGS="-Wno-error -Wno-comment" python3 build/gen.py --allow-warnings && ninja -C out gn && \
+    mkdir /opt/gn && cp out/gn /opt/gn/
+
+COPY s390x/perfetto-s390x.patch /src/perfetto-s390x.patch
+RUN source /opt/rh/gcc-toolset-$GCC_TOOLSET/enable && \
+    git clone -q --depth 1 --branch $PERFETTO_TAG https://github.com/google/perfetto.git /src/perfetto && \
+    cd /src/perfetto && git apply /src/perfetto-s390x.patch && \
+    python3 tools/install-build-deps --no-toolchain --no-dev-tools && \
+    gn gen out/tp --args='is_debug=false is_clang=false cc="gcc" cxx="g++" enable_perfetto_ui=false skip_buildtools_check=true' && \
+    CC=gcc CXX=g++ AR=ar ninja -C out/tp -j$JOBS trace_processor_shell protoc && \
+    out/tp/trace_processor_shell --version | head -2
+
+COPY s390x/tests /src/tests
+RUN /src/tests/check.sh /src/perfetto/out/tp/trace_processor_shell
+
+COPY . /src/perfetto-mcp-rs
+RUN source /opt/rh/gcc-toolset-$GCC_TOOLSET/enable && cd /src/perfetto-mcp-rs && \
+    PROTOC=/src/perfetto/out/tp/protoc cargo build --release --locked -j$JOBS && \
+    file target/release/perfetto-mcp-rs
+
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.7
+RUN microdnf -y install libstdc++ zlib ca-certificates && microdnf clean all
+COPY --from=build /src/perfetto/out/tp/trace_processor_shell /src/perfetto-mcp-rs/target/release/perfetto-mcp-rs /usr/local/bin/
+# No download on s390x: point the server at the trace_processor_shell built above.
+ENV PERFETTO_TP_PATH=/usr/local/bin/trace_processor_shell
+ENTRYPOINT ["/usr/local/bin/perfetto-mcp-rs"]

@@ -1,0 +1,32 @@
+"'proc'","upid","pid","name"
+"proc",0,0,"[NULL]"
+"proc",1,4242,"zproc-alpha"
+"proc",2,77777,"zproc-beta"
+"'thread'","utid","tid","name","upid"
+"thread",0,0,"swapper",0
+"thread",1,4242,"[NULL]",1
+"thread",2,4243,"worker-1",1
+"thread",3,4244,"worker-2",1
+"thread",4,77777,"[NULL]",2
+"thread",5,77778,"main",2
+"'slice'","count(*)","sum(dur)","min(ts)","max(ts)","max(depth)","count(distinct name)","sum(length(name))"
+"slice",150,45004900,1700000000123456789,1700000000173256789,1,7,800
+"'slicebyname'","name","count(*)","sum(dur)","min(ts)"
+"slicebyname","inner",50,10001225,1700000000123556789
+"slicebyname","outer_0",10,7000675,1700000000123456789
+"slicebyname","outer_1",10,7000705,1700000000124456789
+"slicebyname","outer_2",10,7000735,1700000000125456789
+"slicebyname","outer_3",10,7000765,1700000000126456789
+"slicebyname","outer_4",10,7000795,1700000000127456789
+"slicebyname","tick",50,0,1700000000124256789
+"'counter'","name","count(*)","sum(c.value)","min(c.value)","max(c.value)","printf('%.9f', avg(c.value))"
+"counter","mem_bytes",50,5311334937600.000000,1000000000.000000,211453397504.000000,"106226698752.000000000"
+"counter","temp_c",50,1983.052000,36.600000,42.724000,"39.661040000"
+"'args'","key","value_type","count(*)","sum(int_value)","printf('%.9f', sum(real_value))","min(int_value)","max(int_value)"
+"args","debug.big","int",50,1346901759148225,"0.000000000",0,53876070365929
+"args","debug.iter","int",50,1225,"0.000000000",0,49
+"args","debug.neg","int",50,-1225000,"0.000000000",-49000,0
+"args","debug.ratio","real",50,"[NULL]","175.000000000","[NULL]","[NULL]"
+"'stats'","name","idx","severity","value"
+"'bounds'","start_ts","end_ts"
+"bounds",1700000000123456789,1700000000173256789

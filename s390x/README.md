@@ -11,6 +11,8 @@ point the server at it with `PERFETTO_TP_PATH`.
 | `perfetto-s390x.patch` | Big-endian fixes for Perfetto v59.2 (with protobuf v36.1) |
 | `build-tp.sh` | Builds GN, `trace_processor_shell` and `protoc` from Perfetto v59.2 with the patch, then `perfetto-mcp-rs` |
 | `build-ut.sh` | Builds and runs `perfetto_unittests` for trace_processor (finds big-endian bugs) |
+| `Containerfile` | UBI 9.7 build of all of the above, checked against `tests/`, with a ubi-minimal runtime image |
+| `tests/` | `gen_trace.py` synthetic trace, `queries.sql`, little-endian `reference.out`, and `check.sh` to diff them |
 
 ## Big-endian fixes in the patch
 
@@ -25,6 +27,18 @@ Not supported on big-endian, and not on the query path: Arrow export, the tracin
 `traced_probes` ftrace parsing.
 
 ## Build
+
+With podman, on s390x, from the repository root:
+
+```sh
+podman build --format docker -f s390x/Containerfile -t perfetto-mcp-rs-s390x .
+podman create --name pmr perfetto-mcp-rs-s390x && podman cp pmr:/usr/local/bin/. ./bin && podman rm pmr
+```
+
+The build fails if `tests/check.sh` finds any difference from the little-endian reference. Prebuilt binaries are
+attached to this fork's releases.
+
+Or by hand:
 
 The scripts expect the patch and a `perfetto-mcp-rs.tgz` source tarball in `/work/stage7`, and write the binaries to
 `/work/bin-perfetto`. They were run on RHEL 9 / CentOS Stream 9 with gcc-toolset 15 (gcc 13.3 hits internal compiler
