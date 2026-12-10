@@ -473,7 +473,11 @@ fn platform_arch() -> Result<&'static str> {
         ("macos", "x86_64") => "mac-amd64",
         ("macos", "aarch64") => "mac-arm64",
         ("windows", "x86_64") => "windows-amd64",
-        (os, arch) => bail!("unsupported platform: {os}/{arch}"),
+        // No upstream prebuilt (e.g. linux/s390x): build trace_processor_shell from source and set
+        // PERFETTO_TP_PATH; see s390x/README.md.
+        (os, arch) => bail!(
+            "no prebuilt trace_processor_shell for {os}/{arch}; build it from source and set PERFETTO_TP_PATH (see s390x/README.md)"
+        ),
     };
     Ok(arch)
 }
